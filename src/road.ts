@@ -1,5 +1,5 @@
 // Niekonczaca sie droga: os drogi co 2 m, liczona z ziarna. s = metry wzdluz drogi, d = metry w prawo od osi.
-import { clamp, lerp, noise2, rng, smooth } from './util';
+import { ASFALT } from './auto'; import { clamp, lerp, noise2, rng, smooth } from './util';
 export const STEP = 2, HALF = 3.6;            // polowa szerokosci odsniezonego pasa
 export interface Pt { x: number; y: number; z: number; h: number; k: number }
 export interface Turn { s0: number; s1: number; k: number; dir: number; speed: number }
@@ -16,7 +16,7 @@ export class Road {
     const hard = clamp(far / 6000), R = lerp(lerp(190, 120, hard), lerp(58, 34, hard), Math.pow(r(), .8)), dir = Math.abs(h) > .75 ? -Math.sign(h) : r() < .5 ? -1 : 1;
     const ang = lerp(.35, 1.35, r()); this.tgt = dir / R; this.left = clamp(ang * R, 26, 130);
     const room = 1.45 - dir * h; if (this.left / R > room) this.left = Math.max(20, room * R);
-    this.turns.push({ s0: far + 6, s1: far + this.left + 10, k: this.tgt, dir, speed: Math.round(Math.sqrt(.42 * 9.81 * R) * 3.6 / 5) * 5 });
+    this.turns.push({ s0: far + 6, s1: far + this.left + 10, k: this.tgt, dir, speed: Math.round(Math.sqrt((ASFALT ? .85 : .42) * 9.81 * R) * 3.6 / 5) * 5 });
   }
   private grow() {
     this.left -= STEP; if (this.left <= 0) this.next();
@@ -36,6 +36,8 @@ export class Road {
   }
   /** Wysokosc sniegu wzgledem osi drogi */
   profile(s: number, d: number) {
+    if (ASFALT) { const a = Math.abs(d), side = d < 0 ? 0 : 50, off = smooth(HALF + 1.2, HALF + 6, a); // szosa z lekkim spadkiem, pobocze, plytki row, laka
+      return -.014 * Math.min(a, HALF) + .003 * noise2(s / 6, d / 3) - smooth(HALF + .15, HALF + .5, a) * .035 - .26 * smooth(HALF + 1, HALF + 2.7, a) * (1 - .8 * smooth(HALF + 3, HALF + 6, a)) + off * (.1 * noise2(s / 7, d / 6) + .03 * noise2(s / 2.3, d / 2.1)) + smooth(8, 60, a) * (3.4 * noise2(s / 70, side + 9) + 2); }
     const a = Math.abs(d), side = d < 0 ? 0 : 50, edge = HALF + noise2(s / 9, side) * .35;
     let h = 0;
     for (const w of [-1.75, .15 - .15, 1.75]) { const q = (d - w - noise2(s / 26, w * 9) * .3) / .42; h -= .022 * Math.exp(-q * q); }     // koleiny

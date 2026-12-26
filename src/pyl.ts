@@ -1,6 +1,6 @@
 // Snieg w ruchu: rozbryzgi spod kol, pioropusz znad zaspy, odlamki slupkow i latarni, slady opon.
 import * as THREE from 'three'; import { LIGHT, U } from './glsl'; import { clamp } from './util'; import type { Road } from './road';
-const N = 9000;
+import { TEL } from './auto'; const N = TEL ? 4000 : 9000;
 export class Pyl {
   p = new Float32Array(N * 3); v = new Float32Array(N * 3); a = new Float32Array(N); life = new Float32Array(N); s = new Float32Array(N); k = new Float32Array(N); i = 0; ms = 0; private lc = new THREE.Vector3(); private cv = new THREE.Vector3(); mesh: THREE.Mesh; mat: THREE.ShaderMaterial; private A: THREE.InstancedBufferAttribute; private B: THREE.InstancedBufferAttribute;
   constructor() {
@@ -11,7 +11,7 @@ export class Pyl {
       void main(){float T=texelFetch(tC,ivec2(gl_FragCoord.xy),0).a;float f=clamp((T-vZ)*2.5,0.,1.);if(f<=0.)discard;float l=length(q);float n=n2(q*2.3+vS*50.)*.6+n2(q*6.+vS*90.)*.4;float a=mix(smoothstep(1.,.1,l+(n-.5)*.7),smoothstep(1.,.45,l+(n-.5)*.7),vG)*vA*f;vec3 cc=vC*mix(1.,.62+.7*n+.3*(q.x*.3+q.y),vG);gl_FragColor=vec4(cc*a*mix(1.25,1.5,vG),a*mix(.8,1.,vG));}` });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false;
   }
-  add(x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number, a: number, life: number, grow = 1) { const i = this.i = (this.i + 1) % N; const o = i * 3, p = this.p, v = this.v; p[o] = x; p[o + 1] = y; p[o + 2] = z; v[o] = vx; v[o + 1] = vy; v[o + 2] = vz; this.s[i] = s; this.a[i] = a; this.life[i] = life; this.k[i] = grow; }
+  add(x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number, a: number, life: number, grow = 1) { if (TEL && s < .03 && Math.random() < .6) return; const i = this.i = (this.i + 1) % N; const o = i * 3, p = this.p, v = this.v; p[o] = x; p[o + 1] = y; p[o + 2] = z; v[o] = vx; v[o + 1] = vy; v[o + 2] = vz; this.s[i] = s; this.a[i] = a; this.life[i] = life; this.k[i] = grow; }
   /** Sprawdza po ruchu kazdej grudki, czy wpadla w auto; zwraca true, gdy ma zniknac */
   hit: (x: number, y: number, z: number, ox: number, oy: number, oz: number, s: number) => boolean = () => false;
   step(dt: number, cam: THREE.Vector3, wx: number, wz: number) {
@@ -37,7 +37,11 @@ export class Slady {
   mesh: THREE.Mesh; private P: THREE.BufferAttribute; private T: THREE.BufferAttribute; private D: THREE.BufferAttribute; private n = [0, 0, 0, 0]; private last: (THREE.Vector3 | null)[] = [null, null, null, null]; private len = [0, 0, 0, 0]; private org = new THREE.Vector3();
   constructor(mat: (vs: string, fs: string) => THREE.ShaderMaterial) {
     const V = SEG * 4 * 2, g = new THREE.BufferGeometry(); this.P = new THREE.BufferAttribute(new Float32Array(V * 3), 3); this.T = new THREE.BufferAttribute(new Float32Array(V * 3), 3); this.D = new THREE.BufferAttribute(new Float32Array(V * 3), 3); for (const a of [this.P, this.T, this.D]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.P); g.setAttribute('uvw', this.T); g.setAttribute('dir', this.D); const I: number[] = []; for (let w = 0; w < 4; w++) for (let i = 0; i < SEG; i++) { const a = (w * SEG + i) * 2, b = (w * SEG + (i + 1) % SEG) * 2; I.push(a, a + 1, b, a + 1, b + 1, b); } g.setIndex(I);
-    this.mesh = new THREE.Mesh(g, mat(`attribute vec3 uvw,dir;varying vec3 vP,vT,vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vT=uvw;vD=dir;gl_Position=projectionMatrix*viewMatrix*w;}`, /* glsl */`varying vec3 vP,vT,vD;void main(){if(vT.z<=.01)discard;float x=vT.x,y=vT.y;vec3 T=normalize(vD),S=normalize(cross(T,vec3(0,1,0)));float ax=abs(x);
+    this.mesh = new THREE.Mesh(g, mat(`attribute vec3 uvw,dir;varying vec3 vP,vT,vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vT=uvw;vD=dir;gl_Position=projectionMatrix*viewMatrix*w;}`, /* glsl */`varying vec3 vP,vT,vD;void main(){if(vT.z<=.01)discard;
+#ifdef LATO
+{float ax=abs(vT.x),n=h21(floor(vec2(vT.x*14.,vT.y*30.)));gl_FragColor=vec4(lit(vP,vec3(0.,1.,0.),vec3(.022,.021,.02),.7,.03,.1),vT.z*smoothstep(1.,.7,ax)*(.75+.25*n)*smoothstep(70.,30.,length(vP)));return;}
+#endif
+float x=vT.x,y=vT.y;vec3 T=normalize(vD),S=normalize(cross(T,vec3(0,1,0)));float ax=abs(x);
       float gr=smoothstep(.12,.2,abs(fract(x*2.5+.5)-.5)*1.)*1.;float bl=smoothstep(.3,.42,abs(fract(y*22.+sign(x)*x*2.2)-.5));float tr=mix(1.,.62,bl*(1.-smoothstep(.78,.86,ax)))*mix(.7,1.,gr);
       float edge=smoothstep(.8,1.,ax);vec3 N=normalize(vec3(0,1,0)+S*sign(x)*(-smoothstep(.72,.86,ax)*.9)*(1.-edge)+T*(bl-.5)*.35);
       vec3 alb=mix(vec3(.62,.635,.66)*tr,vec3(.86,.87,.89),edge);vec3 c=lit(vP,N,alb,.4,.14,.15);float wn=.2+.12*sin(y*3.1+x*2.)*sin(y*7.3)+.12*sin(y*1.13+2.);float a=vT.z*(1.-wn)*smoothstep(1.,.72,ax)*smoothstep(45.,18.,length(vP));gl_FragColor=vec4(c,a);}`)); const m = this.mesh.material as THREE.ShaderMaterial; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4; this.mesh.frustumCulled = false; this.mesh.renderOrder = 2;
