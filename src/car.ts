@@ -48,14 +48,14 @@ export class Car {
     this.shiftT = Math.max(0, this.shiftT - dt);
     this.throttle = damp(this.throttle, gas, 14, dt); this.braking = damp(this.braking, brk, 18, dt); this.hand = inp.hand;
     // --- kierownica: na klawiaturze plynnie i z ograniczeniem przy predkosci, w poslizgu wieksza kontra
-    const slipA = Math.atan2(v, Math.max(3, Math.abs(u))) * Math.sign(u || 1), max = (ev ? lerp(.56, .2, smooth(4, 32, sp)) : lerp(.76, .27, smooth(5, 34, sp))) + (sp > 5 ? Math.min(.3, Math.abs(slipA) * .8) : 0);
+    const slipA = Math.atan2(v, Math.max(3, Math.abs(u))) * Math.sign(u || 1), max = (ev ? lerp(.56, .2, smooth(4, 32, sp)) : lerp(.76, 0.27, smooth(5, 34, sp))) + (sp > 5 ? Math.min(.3, Math.abs(slipA) * .8) : 0);
     let tgt = inp.steer * max * lerp(.55, 1.15, clamp(this.sens / 1.6)); if (this.assists.steer && u > 5) tgt = clamp(tgt + clamp(slipA, -.5, .5) * .62 - this.w * (ev ? .035 : .06), ev ? -.62 : -.76, ev ? .62 : .76);
-    const rate = inp.digital ? (Math.sign(inp.steer) !== Math.sign(this.steer) || !inp.steer ? 5.5 : (ev ? lerp(3.3, 1.8, smooth(6, 28, sp)) : lerp(4.8, 3.1, smooth(6, 28, sp)))) * lerp(.6, 1.3, clamp(this.sens / 1.6)) : 16 * lerp(.5, 1.2, clamp(this.sens / 1.6)); { const k = 1 - .3 * smooth(6, 30, sp); this.sv = damp(this.sv, (tgt - this.steer) * rate * k, 15, dt); this.steer += this.sv * dt; }   // ciezar kierownicy: miekki poczatek ruchu, opor rosnie z predkoscia
+    const rate = inp.digital ? (Math.sign(inp.steer) !== Math.sign(this.steer) || !inp.steer ? 3.2 : lerp(2.3, 1.5, smooth(6, 28, sp))) * lerp(.6, 1.3, clamp(this.sens / 1.6)) : 16 * lerp(.5, 1.2, clamp(this.sens / 1.6)); { const k = 1 - .3 * smooth(6, 30, sp); this.sv = damp(this.sv, (tgt - this.steer) * rate * k, inp.digital ? 8 : 15, dt); this.steer += this.sv * dt; }   // ciezar kierownicy: miekki poczatek ruchu, opor rosnie z predkoscia
     // --- podloze
     this.loc = this.road.locate(this.x, this.z, this.loc.s); const a = Math.abs(this.loc.d); this.deep = smooth(HALF + .2, HALF + 2.6, a);
     // --- silnik i sprzeglo
     const ratio = GEARS[this.gear] * FD, we = (this.wheel[2] + this.wheel[3]) / 2 * ratio * 9.549, conn = this.gear !== 1 && this.shiftT <= 0;
-    const thr = this.shiftT > 0 || this.auto && sp < 3 && this.braking > .2 ? 0 : this.throttle, idle = this.auto && thr < .04 && sp < 2.2; let te = torque(this.rpm) * thr - (1 - thr) * (14 + this.rpm * .0062);
+    const thr = this.shiftT > 0 || this.auto && sp < 3 && this.braking > .2 ? 0 : this.throttle * (ev ? 1 : this.esc), idle = this.auto && thr < .04 && sp < 2.2; let te = torque(this.rpm) * thr - (1 - thr) * (14 + this.rpm * .0062);
     if (this.rpm < 850) te += (850 - this.rpm) * .25;
     let tw = 0;
     if (conn) { const dn = this.rpm - we, cap = idle ? 0 : 380 * smooth(-200, 1500, Math.max(this.rpm - 700, we)) + 60, c = clamp(dn * 1.6, -cap, cap); this.rpm += (te - c) / IE * dt * 9.549; tw = c * ratio * .9; }
@@ -85,7 +85,8 @@ export class Car {
       this.wheel[i] = clamp(no, -90, 260);
       const X = fx * c - fy * s, Y = fx * s + fy * c; Fx += X; Fy += Y; Mz += px[i] * Y - py[i] * X;
     }
-    if (ev && this.assists.tc && sp > 3 && u > 0) { const lim = 4.4 / Math.max(5, sp), want = clamp(u * Math.tan(this.steer) / (A + B), -lim, lim), er2 = want - this.w, be = Math.atan2(v, u), nad = Math.abs(be) > .07 ? be * 1.6 : 0; if (Math.abs(er2) > .06 || nad) Mz += clamp((er2 + nad) * 16000, -9500, 9500); this.esc = damp(this.esc, 1 - .85 * smooth(.08, .26, Math.max(Math.abs(be), Math.abs(er2) * .4)), 10, dt); } else this.esc = damp(this.esc, 1, 6, dt);
+    if (ev && this.assists.tc && sp > 3 && u > 0) { const lim = 4.4 / Math.max(5, sp), want = clamp(u * Math.tan(this.steer) / (A + B), -lim, lim), er2 = want - this.w, be = Math.atan2(v, u), nad = Math.abs(be) > .07 ? be * 1.6 : 0; if (Math.abs(er2) > .06 || nad) Mz += clamp((er2 + nad) * 16000, -9500, 9500); this.esc = damp(this.esc, 1 - .85 * smooth(.08, .26, Math.max(Math.abs(be), Math.abs(er2) * .4)), 10, dt); } else if (ev) this.esc = damp(this.esc, 1, 6, dt);
+    if (!ev) { let e = 1; if (this.assists.tc && sp > 3 && u > 0 && this.hand < .1) { const lim = 5.6 / Math.max(5, sp), er = clamp(u * Math.tan(this.steer) / (A + B), -lim, lim) - this.w, be = Math.atan2(v, u), nad = Math.abs(be) > .07 ? (be - Math.sign(be) * .07) * 1.6 : 0, p = smooth(3, 7, sp); Mz += clamp((er * smooth(.05, .16, Math.abs(er)) + nad) * 9000, -5300, 5300) * p; e = 1 - 0.8 * p * smooth(.09, .3, Math.max(Math.abs(be), Math.abs(er) * .4)); } this.esc = damp(this.esc, e, e < this.esc ? 14 : 4, dt); }
     // --- opory: powietrze, toczenie, orka w glebokim sniegu
     const plow = this.deep * (750 + 135 * sp + 1500 * this.dig), rr = 170 + .42 * sp * sp; if (sp > .05) { const k = Math.min((rr + plow) / sp, M / dt * .5); Fx -= u * k; Fy -= v * k * 1.3; Mz -= this.w * this.deep * 2600; }
     const e = 1.2, S = this.road.at(this.loc.s + e), S0 = this.road.at(Math.max(0, this.loc.s - e)), grade = (S.y - S0.y) / (2 * e), al = Math.cos(S.h - this.yaw); Fx -= M * G * grade * al;
