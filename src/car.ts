@@ -48,9 +48,9 @@ export class Car {
     this.shiftT = Math.max(0, this.shiftT - dt);
     this.throttle = damp(this.throttle, gas, 14, dt); this.braking = damp(this.braking, brk, 18, dt); this.hand = inp.hand;
     // --- kierownica: na klawiaturze plynnie i z ograniczeniem przy predkosci, w poslizgu wieksza kontra
-    const slipA = Math.atan2(v, Math.max(3, Math.abs(u))) * Math.sign(u || 1), max = lerp(.56, .2, smooth(4, 32, sp)) + (sp > 5 ? Math.min(.3, Math.abs(slipA) * .8) : 0);
-    let tgt = inp.steer * max * lerp(.55, 1.15, clamp(this.sens / 1.6)); if (this.assists.steer && u > 5) tgt = clamp(tgt + clamp(slipA, -.5, .5) * .62 - this.w * .035, -.62, .62);
-    const rate = inp.digital ? (Math.sign(inp.steer) !== Math.sign(this.steer) || !inp.steer ? 5.5 : lerp(3.3, 1.8, smooth(6, 28, sp))) * lerp(.6, 1.3, clamp(this.sens / 1.6)) : 16 * lerp(.5, 1.2, clamp(this.sens / 1.6)); { const k = 1 - .3 * smooth(6, 30, sp); this.sv = damp(this.sv, (tgt - this.steer) * rate * k, 15, dt); this.steer += this.sv * dt; }   // ciezar kierownicy: miekki poczatek ruchu, opor rosnie z predkoscia
+    const slipA = Math.atan2(v, Math.max(3, Math.abs(u))) * Math.sign(u || 1), max = (ev ? lerp(.56, .2, smooth(4, 32, sp)) : lerp(.76, .27, smooth(5, 34, sp))) + (sp > 5 ? Math.min(.3, Math.abs(slipA) * .8) : 0);
+    let tgt = inp.steer * max * lerp(.55, 1.15, clamp(this.sens / 1.6)); if (this.assists.steer && u > 5) tgt = clamp(tgt + clamp(slipA, -.5, .5) * .62 - this.w * (ev ? .035 : .06), ev ? -.62 : -.76, ev ? .62 : .76);
+    const rate = inp.digital ? (Math.sign(inp.steer) !== Math.sign(this.steer) || !inp.steer ? 5.5 : (ev ? lerp(3.3, 1.8, smooth(6, 28, sp)) : lerp(4.8, 3.1, smooth(6, 28, sp)))) * lerp(.6, 1.3, clamp(this.sens / 1.6)) : 16 * lerp(.5, 1.2, clamp(this.sens / 1.6)); { const k = 1 - .3 * smooth(6, 30, sp); this.sv = damp(this.sv, (tgt - this.steer) * rate * k, 15, dt); this.steer += this.sv * dt; }   // ciezar kierownicy: miekki poczatek ruchu, opor rosnie z predkoscia
     // --- podloze
     this.loc = this.road.locate(this.x, this.z, this.loc.s); const a = Math.abs(this.loc.d); this.deep = smooth(HALF + .2, HALF + 2.6, a);
     // --- silnik i sprzeglo
@@ -72,11 +72,11 @@ export class Car {
     // opony z kolcami: na ubitym sniegu ~.62, na swiezym luzniej
     const mu0 = lerp(.64, .5, this.deep) - .13 * this.dig; { const sr = Math.max(0, (Math.abs(this.wheel[2] + this.wheel[3]) / 2 * R - Math.abs(u)) - 2); this.dig = clamp(this.dig + (sr * this.deep * .045 - (.05 + sp * .09) * (1 - .6 * this.deep * (sr > 1 ? 1 : 0))) * dt); }
     // skrecone kola lekko plyna po sniegu
-    const turn = 1 - .15 * smooth(.04, .24, Math.abs(this.steer)) * smooth(4, 13, sp);
+    const turn = 1 - (ev ? .15 : .03) * smooth(.04, .24, Math.abs(this.steer)) * smooth(4, 13, sp);
     for (let i = 0; i < 4; i++) {
       const N = Math.max(0, L[i]) * (1 - air), st = i < 2 ? this.steer : 0, c = Math.cos(st), s = Math.sin(st), wu = u - this.w * py[i], wv = v + this.w * px[i];
       const lu = wu * c + wv * s, lv = -wu * s + wv * c, ref = Math.max(2.2, Math.abs(lu)), om = this.wheel[i];
-      const sx = (om * R - lu) / ref / .11, sy = -Math.atan2(lv, Math.max(1.6, Math.abs(lu))) / (i < 2 ? .175 : .16), S = Math.hypot(sx, sy) + 1e-6, F = mu0 * turn * N * curve(S), fx = F * sx / S, fy = F * sy / S * (sp < 1 ? smooth(0, .6, Math.abs(lv) + .15) : 1);
+      const sx = (om * R - lu) / ref / .11, sy = -Math.atan2(lv, Math.max(1.6, Math.abs(lu))) / (i < 2 ? .175 : .16), S = Math.hypot(sx, sy) + 1e-6, F = mu0 * turn * (ev ? 1 : i < 2 ? 1.2 : 1.22) * N * curve(S), fx = F * sx / S, fy = F * sy / S * (sp < 1 ? smooth(0, .6, Math.abs(lv) + .15) : 1);
       this.slip[i] = Math.hypot(om * R - lu, lv);
       let drive = ev ? i > 1 ? er : ef : i > 1 ? tw / 2 : 0; if (this.assists.tc && (ev || i > 1) && Math.abs(drive) > 0 && sx * Math.sign(drive) > 1.5) drive *= .25 + .75 * smooth(3.6, 1.5, Math.abs(sx));
       if (i > 1 || ev && this.quattro) drive += clamp((this.wheel[i > 1 ? 5 - i : 1 - i] - om) * 60, -400, 400);                                            // szpera
