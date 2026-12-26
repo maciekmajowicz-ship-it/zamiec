@@ -197,14 +197,16 @@ a=mix(a,vec3(.8,.84,.9),min(1.,snow));vec3 c=lit(vP,N,a*.92,.42,.12,.12);float r
     if (sg.length) { const [m] = inst([[this.signG, this.sign]], sg); so.forEach(o => o.mesh = [m]); } if (sk.length) { const [m] = inst([[this.stakeG, this.post]], sk); ko.forEach(o => o.mesh = [m]); }
     solids.push(...so, ...ko); this.shScene.add(shg); return { i: ci, g, solids, lamps, geo, sg: shg };
   }
-  private hide(o: Solid) { if (!o.mesh || o.id === undefined) return; for (const m of o.mesh) { m.setMatrixAt(o.id, new THREE.Matrix4().makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; } }
+  hide(o: Solid) { if (!o.mesh || o.id === undefined) return; for (const m of o.mesh) { m.setMatrixAt(o.id, new THREE.Matrix4().makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; } }
   /** Uderzony przedmiot znika z szeregu i dalej zyje jako odlamek albo przewracajacy sie slup */
-  smash(o: Solid, vx: number, vz: number, sp: number) {
+  smash(o: Solid, vx: number, vz: number, sp: number, a?: { x: number; z: number; yaw: number }) {
+    // na zewnatrz od osi auta: odlamek ma uciec na bok i przed zderzak, nie przelatywac przez nadwozie
+    const ac = a ? Math.cos(a.yaw) : 0, as = a ? Math.sin(a.yaw) : 0, bok = a ? ((o.x - a.x) * ac + (o.z - a.z) * as < 0 ? -1 : 1) : 0, wx = ac * bok, wz = as * bok;
     if (!o.mesh || o.id === undefined || !o.g) return; const M = new THREE.Matrix4(); o.mesh[0].getMatrixAt(o.id, M); const off = o.g.position; this.broken.set(o.kind + Math.round(o.x * 10) + '_' + Math.round(o.z * 10), o.s); this.hide(o); const l = Math.hypot(vx, vz) || 1, R = Math.random;
-    if (o.kind === 'lamp') { if (o.lamp) o.lamp.dead = true; this.bits.topple([[this.lampG, this.metal]], M, off, vx, vz, .25 + sp * .02, o.s); } else if (o.kind === 'bush') this.bits.topple([[this.trees[3].trunk, this.bark], [this.trees[3].crown, this.bough]], M, off, vx, vz, 1.2 + sp * .12, o.s);
-    else if (o.kind === 'post') { // slupek lamie sie u podstawy, przewraca w kierunku uderzenia i zostaje na sniegu
-      const l = Math.hypot(vx, vz) || 1, dx = vx / l + (R() - .5) * .5, dz = vz / l + (R() - .5) * .5, k = 1 / Math.hypot(dx, dz), H = 1.05, h0 = this.road.height(this.road.locate(o.x, o.z, o.s, 40)), h1 = this.road.height(this.road.locate(o.x + dx * k * H, o.z + dz * k * H, o.s, 40)); this.bits.topple([[this.stakeG, this.post]], M, off, dx, dz, 1.6 + sp * .45, o.s, H, clamp(1.5 - Math.atan2(h1 - h0 + .04, H), .9, 2), 9); }
-    else { const v = new THREE.Vector3(vx * (.75 + R() * .3) + (R() - .5) * 3, 1.6 + sp * (.12 + R() * .12), vz * (.75 + R() * .3) + (R() - .5) * 3); this.bits.fling(this.signG, this.sign, M, off, v, .06, o.s); void l; } this.puff(o.x, this.road.height(this.road.locate(o.x, o.z, o.s, 40)) + .3, o.z, o.kind === 'bush' ? 40 : 14);
+    if (o.kind === 'lamp') { if (o.lamp) o.lamp.dead = true; this.bits.topple([[this.lampG, this.metal]], M, off, vx + wx * sp * .6, vz + wz * sp * .6, .25 + sp * .02, o.s, 5, 1.52, 2.3, vx * .3 + wx * 3.5, vz * .3 + wz * 3.5, 2.6); } else if (o.kind === 'bush') this.bits.topple([[this.trees[3].trunk, this.bark], [this.trees[3].crown, this.bough]], M, off, vx, vz, 1.2 + sp * .12, o.s);
+    else if (o.kind === 'post' || sp < 10) { // slupek lamie sie u podstawy, przewraca w kierunku uderzenia i zostaje na sniegu
+      const l = Math.hypot(vx, vz) || 1, dx = vx / l + wx * .5 + (R() - .5) * .4, dz = vz / l + wz * .5 + (R() - .5) * .4, k = 1 / Math.hypot(dx, dz), H = o.kind === 'post' ? 1.05 : 1.7, h0 = this.road.height(this.road.locate(o.x, o.z, o.s, 40)), h1 = this.road.height(this.road.locate(o.x + dx * k * H, o.z + dz * k * H, o.s, 40)); this.bits.topple([o.kind === 'post' ? [this.stakeG, this.post] : [this.signG, this.sign]], M, off, dx, dz, 2.4 + sp * .5, o.s, H, clamp(1.5 - Math.atan2(h1 - h0 + .04, H), .9, 2), 9, vx * (1.12 + R() * .2) + wx * (1.2 + sp * .16), vz * (1.12 + R() * .2) + wz * (1.2 + sp * .16), 1.5); }
+    else { const v = new THREE.Vector3(vx * (1.15 + R() * .25) + (vx / l) * 3.5 + wx * (2.5 + sp * .15), 2.4 + sp * (.12 + R() * .12), vz * (1.15 + R() * .25) + (vz / l) * 3.5 + wz * (2.5 + sp * .15)); this.bits.fling(this.signG, this.sign, M, off, v, .06, o.s); void l; } this.puff(o.x, this.road.height(this.road.locate(o.x, o.z, o.s, 40)) + .3, o.z, o.kind === 'bush' ? 40 : 14);
   }
   /** Opona wgniata swiezy snieg: obniza wierzcholki siatki pod kolem */
   /** Wysokosc narysowanej siatki drogi (nie wzoru), zeby slady lezaly dokladnie na sniegu */

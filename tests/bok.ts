@@ -1,8 +1,8 @@
 // Te same manewry co w grze wzorcowej (shots/wzor3.mjs), plaska droga, wspomaganie wlaczone
-import { Road } from '../src/road'; import { Car } from '../src/car'; const dt = 1 / 240, D = 57.3;
+import { Road } from '../src/road'; import { Car, DANE } from '../src/car'; const dt = 1 / 240, D = 57.3;
 type K = [number, number, number?]; // ile s, skret, reczny
 const PL: Record<string, K[]> = { trzymam: [[2.4, 1]], krotko: [[.45, 1]], puszczam: [[1, 1]], kontra: [[1, 1], [.9, -1]], reczny: [[.35, 1, 1], [.5, -1]] };
-export const auto = (V: number) => { const r = new Road(9); r.pts.forEach((p, i) => { p.h = p.k = p.x = p.y = 0; p.z = -i * 2; }); (r as any).height = () => 0; (r as any).profile = () => 0; const L = { s: 200, d: 0, i: 100, f: 0 }; (r as any).locate = () => L; const c = new Car(r); if (V) { c.vz = -V / 3.6; c.wheel.fill(V / 3.6 / .315); c.gear = V < 50 ? 3 : 4; } return c; };
+export const auto = (V: number) => { const r = new Road(9); r.pts.forEach((p, i) => { p.h = p.k = p.x = p.y = 0; p.z = -i * 2; }); (r as any).height = () => 0; (r as any).profile = () => 0; const L = { s: 200, d: 0, i: 100, f: 0 }; (r as any).locate = () => L; const c = new Car(r, DANE[(process.env.A || 'bmw') as 'bmw']); if (V) { c.vz = -V / 3.6; c.wheel.fill(V / 3.6 / .315); c.gear = V < 50 ? 3 : 4; } return c; };
 const be = (c: Car) => Math.atan2(c.lat, c.fwd) * -D;
 { const c = auto(0); let t = 0, o = ''; for (const v of [20, 40, 60, 80, 100]) { while (c.kmh < v && t < 40) { c.step(dt, { gas: 1, brake: 0, steer: 0, hand: 0, digital: true }, []); t += dt; } o += ` ${v}:${t.toFixed(1)}s`; } console.log('rozped' + o); }
 for (const V of [45, 70]) for (const [n, pl] of Object.entries(PL)) { const c = auto(V); let t = 0, nx = 0, o = ''; const T = pl.reduce((s, k) => s + k[0], 0) + 2.6; while (t < T) { let q = t, st = 0, h = 0; for (const k of pl) { if (q < k[0]) { st = k[1]; h = k[2] || 0; break; } q -= k[0]; } c.step(dt, { gas: 1, brake: 0, steer: st, hand: h, digital: true }, []); t += dt; if (t >= nx) { o += ` ${be(c).toFixed(0)}`; nx += .25; } } console.log(`${V} ${n} [st co .25 s]:${o} | ${c.kmh.toFixed(0)} km/h`); }

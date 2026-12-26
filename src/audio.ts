@@ -2,7 +2,7 @@
 import { ASFALT } from './auto'; import { clamp, damp, lerp, rng, smooth } from './util'; import type { Car } from './car';
 export const VOL = { master: .8, tyres: .75, engine: .55, exhaust: .75, music: .6 };
 const ANCH = [900, 1700, 2600, 3700, 5000, 6500];
-export const TRACKS = ['NOCNA ZAMIEC', 'KOLEINY', 'OSTATNIA LATARNIA'];
+export const TRACKS = ['NOCNA TRASA', 'KOLEINY', 'OSTATNIA LATARNIA'];
 export class Sound {
   c!: AudioContext; on = false; private out!: GainNode; private cab!: BiquadFilterNode; private rev!: ConvolverNode; private eng: { g: GainNode; e: GainNode; s: AudioBufferSourceNode; r: number; load: boolean }[] = []; private n: Record<string, { g: GainNode; f: BiquadFilterNode; s: AudioBufferSourceNode }> = {}; private wasW = 0; muted = false; paused = true;
   /** gracz slucha swojej muzyki z innej aplikacji: radio gry milczy i niczego nie dotyka */

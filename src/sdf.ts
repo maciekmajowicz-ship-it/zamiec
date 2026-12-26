@@ -1,5 +1,5 @@
 // Bryly z funkcji odleglosci -> siatka (surface nets). Dzieki temu elementy maja miekkie, lane przejscia.
-import * as THREE from 'three'; import { AUDI, TEL } from './auto';
+import * as THREE from 'three'; import { TEL } from './auto';
 export type F = (x: number, y: number, z: number) => number;
 export const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; }, smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
 export const box = (cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, r: number, ry = 0, rx = 0): F => { const c = Math.cos(ry), s = Math.sin(ry), a = Math.cos(rx), b = Math.sin(rx); return (x, y, z) => { x -= cx; y -= cy; z -= cz; const X = c * x - s * z, Z0 = s * x + c * z, Y = a * y + b * Z0, Z = -b * y + a * Z0, qx = Math.abs(X) - hx + r, qy = Math.abs(Y) - hy + r, qz = Math.abs(Z) - hz + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r; }; };
@@ -7,7 +7,7 @@ export const cap = (ax: number, ay: number, az: number, bx: number, by: number, 
 /** Kabina BMW jest policzona raz (tools/bryly.mjs) i zapisana w pliku. Gdy kod ksztaltow sie zmienil i skrot nie pasuje, liczy sie na zywo. */
 declare const __BRYLY__: string; const WZROST = TEL ? 1.45 : 1; let nr = 0, gotowe: (() => THREE.BufferGeometry)[] = [];
 export async function wczytajBryly() {
-  if (AUDI || typeof DecompressionStream === 'undefined' || (window as any).zbierz) return; try {
+  if (typeof DecompressionStream === 'undefined' || (window as any).zbierz) return; try {
     const o = await fetch(TEL ? 'bryly_t.bin' : 'bryly.bin'); if (!o.ok || !o.body) return; const b = await new Response(o.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { h: string; m: number[][] }; if (H.h !== __BRYLY__) return; let k = 4 + n; const B = new Uint8Array(b);
     gotowe = H.m.map(([nv, ni, il, x, y, z, sx, sy, sz]) => { const k0 = k; k += nv * 10 + il; return () => { const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), I = new Uint32Array(ni), lo = [x, y, z], sc = [sx, sy, sz]; const w = (c: number, i: number) => B[k0 + c * nv * 2 + i] | B[k0 + c * nv * 2 + nv + i] << 8;
         for (let c = 0; c < 3; c++) { let v = 0; for (let i = 0; i < nv; i++) { v = v + w(c, i) & 65535; P[i * 3 + c] = lo[c] + v * sc[c]; } }

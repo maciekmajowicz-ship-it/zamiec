@@ -1,1 +1,1 @@
-{"name":"zimowa-trasa","private":true,"type":"module","dependencies":{"peerjs":"^1.5.5","three":"^0.188.0"},"devDependencies":{"@types/three":"^0.188.0","playwright-core":"^1.66.1","sharp":"^0.35.6","typescript":"^7.1.2","vite":"^8.4.6"}}
+{"name":"zimowa-trasa","private":true,"type":"module","dependencies":{"peerjs":"^1.5.5","three":"^0.188.0"},"devDependencies":{"@fontsource/barlow":"^6.0.0","@fontsource/barlow-condensed":"^6.0.0","@types/three":"^0.188.0","meshoptimizer":"^1.3.0","playwright-core":"^1.66.1","sharp":"^0.35.6","typescript":"^7.1.2","vite":"^8.4.6"}}

@@ -1,11 +1,14 @@
 // Fizyka auta: tylnonapedowe coupe 1290 kg, 4 kola, poslizgi wzdluzne i boczne, przenoszenie masy, silnik R6, skrzynia 5b.
-import { ASFALT, AUDI } from './auto'; import { HALF, Road, type Loc } from './road';
+import { ASFALT, type Auto } from './auto'; import { HALF, Road, type Loc } from './road';
 import { clamp, damp, lerp, smooth } from './util';
 export interface Input { gas: number; brake: number; steer: number; hand: number; digital: boolean }
 export interface Assists { abs: boolean; tc: boolean; steer: boolean }
 /** elektryk: dwa silniki, jedno przelozenie, ciezka podloga z bateria */
-export interface Dane { M: number; IZ: number; A: number; B: number; TW: number; H: number; ev: boolean }
-export const BMW: Dane = { M: 1290, IZ: 2050, A: 1.33, B: 1.37, TW: .74, H: .5, ev: false }, Q4: Dane = { M: 2235, IZ: 3650, A: 1.38, B: 1.38, TW: .79, H: .47, ev: true };
+export interface Dane { M: number; IZ: number; A: number; B: number; TW: number; H: number; ev: boolean; /** mnoznik momentu silnika, przyczepnosci opon i tylnej osi, szybkosci kierownicy */ sila: number; mu: number; tyl: number; kier: number }
+export const BMW: Dane = { M: 1290, IZ: 2050, A: 1.33, B: 1.37, TW: .74, H: .5, ev: false, sila: 1, mu: 1, tyl: 1, kier: 1 };
+export const DANE: Record<Auto, Dane> = { bmw: BMW,
+  e30: { M: 1200, IZ: 1780, A: 1.27, B: 1.29, TW: .71, H: .48, ev: false, sila: .8, mu: .97, tyl: .97, kier: 1.25 },
+  e46: { M: 1350, IZ: 2150, A: 1.36, B: 1.38, TW: .8, H: .47, ev: false, sila: 1.1, mu: 1.08, tyl: .96, kier: 1.1 } };
 const R = .315, G = 9.81, IW = 1.5, IE = .16, FD = 3.38;
 export const GEARS = [-3.7, 0, 4.2, 2.49, 1.66, 1.24, 1.0], REDLINE = 6900;
 /** BMW: moment silnika [Nm], poslizg kol dopuszczany przez DSC, sila i granica prostowania auta */
@@ -13,8 +16,8 @@ const MOC = 340, SLP = 2.6, PROST = 14000;
 const torque = (n: number) => { const x = clamp(n / 7000); return MOC * (0.45 + 1.62 * x - 1.05 * x * x * (.7 + .5 * x)) * (n > REDLINE ? 0 : 1); };
 /** sila obu silnikow e-tron na kolach [N]: staly moment, potem stala moc 250 kW */
 const EV_F = 11200, EV_P = 250e3;
-/** zawieszenie: BMW obnizone, sportowe – twarde sprezyny, mocne tlumienie, male przechyly; Audi zostaje miekkie */
-const [ZH, TH, ZP, TP, ZR, TR, ZN, ZW] = AUDI ? [125, 13, 95, 11, 85, 10, .0085, .0125] : [260, 23, 210, 21, 200, 20, .0042, .0058];
+/** zawieszenie: BMW obnizone, sportowe – twarde sprezyny, mocne tlumienie, male przechyly */
+const [ZH, TH, ZP, TP, ZR, TR, ZN, ZW] = [260, 23, 210, 21, 200, 20, .0042, .0058];
 const NAR = 2.6, WYK = 1.5, TYL = 1.06, PRE = .18, ODP = 15;
 /** drift BMW: KON kontra wspomagania, OBR tlumienie obrotu kierownica, LUZ kat od ktorego auto broni sie przed obrotem, ZAP sila tej obrony, WOL ile prostowania znika w poslizgu na gazie, TLU tlumienie obrotu w drifcie, KTR jak mocno kontra wyprowadza auto, GLB ile trzymany skret poglebia poslizg */
 export const DR = { KON: .1, OBR: .33, LUZ: .85, ZAP: 5, WOL: 1, TLU: 1.2, KTR: .7, GLB: .6 };
@@ -36,7 +39,7 @@ export class Car {
   get kmh() { return Math.hypot(this.vx, this.vz) * 3.6; }
   shift(d: number) { const g = clamp(this.gear + d, 0, 6); if (g !== this.gear && this.shiftT <= 0) { this.gear = g; this.shiftT = .24; this.onShift?.(g); } }
   step(dt: number, inp: Input, solids: Hitable[]) {
-    const { M, IZ, A, B, TW, H, ev } = this.d;
+    const { M, IZ, A, B, TW, H, ev, sila, mu, tyl, kier: SZ } = this.d, KI = IZ / 2050;
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); let u = this.fwd, v = this.lat; const sp = Math.hypot(u, v);
     // --- pedaly i biegi; w automacie S przy postoju = wsteczny
     let gas = inp.gas, brk = inp.brake;
@@ -57,17 +60,17 @@ export class Car {
     // --- kierownica: na klawiaturze plynnie i z ograniczeniem przy predkosci, w poslizgu wieksza kontra
     const slipA = Math.atan2(v, Math.max(3, Math.abs(u))) * Math.sign(u || 1), max = (ev ? lerp(.56, .2, smooth(4, 32, sp)) : lerp(.76, PRE, smooth(5, 34, sp))) + (sp > 5 ? Math.min(.3, Math.abs(slipA) * .8) : 0);
     // BMW: kierownica zaczyna delikatnie i dopiero przytrzymana skreca mocno; puszczona wraca szybko
-    let kier = inp.steer; if (!ev) { if (inp.digital) { const w = inp.steer, od = w !== 0 && w * this.kl >= 0 && Math.abs(w) >= Math.abs(this.kl); this.kl += clamp(w - this.kl, -dt * (od ? NAR : 4.5), dt * (od ? NAR : 4.5)); kier = Math.sign(this.kl) * Math.abs(this.kl) ** WYK; } else { this.kl = inp.steer; kier = Math.sign(inp.steer) * Math.abs(inp.steer) ** 1.25; } }
+    let kier = inp.steer; if (!ev) { if (inp.digital) { const w = inp.steer, od = w !== 0 && w * this.kl >= 0 && Math.abs(w) >= Math.abs(this.kl); this.kl += clamp(w - this.kl, -dt * (od ? NAR * SZ : 4.5), dt * (od ? NAR * SZ : 4.5)); kier = Math.sign(this.kl) * Math.abs(this.kl) ** WYK; } else { this.kl = inp.steer; kier = Math.sign(inp.steer) * Math.abs(inp.steer) ** 1.25; } }
     let tgt = kier * max * lerp(.55, 1.15, clamp(this.sens / 1.6)); if (this.assists.steer && u > 5) tgt = clamp(tgt + clamp(slipA, -.6, .6) * (ev ? .62 : DR.KON) - this.w * (ev ? .035 : DR.OBR), ev ? -.62 : -.76, ev ? .62 : .76);
     const rate = inp.digital ? (Math.sign(inp.steer) !== Math.sign(this.steer) || !inp.steer ? 3.2 : lerp(2.3, 1.5, smooth(6, 28, sp))) * lerp(.6, 1.3, clamp(this.sens / 1.6)) : 16 * lerp(.5, 1.2, clamp(this.sens / 1.6)); { const k = 1 - .3 * smooth(6, 30, sp); this.sv = damp(this.sv, (tgt - this.steer) * rate * k, inp.digital ? ev ? 8 : ODP : 15, dt); this.steer += this.sv * dt; }   // ciezar kierownicy: miekki poczatek ruchu, opor rosnie z predkoscia
     // --- podloze
     this.loc = this.road.locate(this.x, this.z, this.loc.s); const a = Math.abs(this.loc.d); const trawa = ASFALT ? smooth(HALF + .3, HALF + 1.3, a) : 0; this.deep = ASFALT ? 0 : smooth(HALF + .2, HALF + 2.6, a);
     // --- silnik i sprzeglo
     const ratio = GEARS[this.gear] * FD, we = (this.wheel[2] + this.wheel[3]) / 2 * ratio * 9.549, conn = this.gear !== 1 && this.shiftT <= 0;
-    const thr = this.shiftT > 0 || this.auto && sp < 3 && this.braking > .2 ? 0 : this.throttle * (ev ? 1 : this.esc), idle = this.auto && thr < .04 && sp < 2.2; let te = torque(this.rpm) * thr - (1 - thr) * (14 + this.rpm * .0062);
+    const thr = this.shiftT > 0 || this.auto && sp < 3 && this.braking > .2 ? 0 : this.throttle * (ev ? 1 : this.esc), idle = this.auto && thr < .04 && sp < 2.2; let te = torque(this.rpm) * sila * thr - (1 - thr) * (14 + this.rpm * .0062);
     if (this.rpm < 850) te += (850 - this.rpm) * .25;
     let tw = 0;
-    if (conn) { const dn = this.rpm - we, cap = idle ? 0 : 640 * smooth(-200, 1500, Math.max(this.rpm - 700, we)) + 60, c = clamp(dn * 1.6, -cap, cap); this.rpm += (te - c) / IE * dt * 9.549; tw = c * ratio * .9; }
+    if (conn) { const dn = this.rpm - we, cap = idle ? 0 : 640 * Math.max(1, sila) * smooth(-200, 1500, Math.max(this.rpm - 700, we)) + 60, c = clamp(dn * 1.6, -cap, cap); this.rpm += (te - c) / IE * dt * 9.549; tw = c * ratio * .9; }
     else this.rpm += te / IE * dt * 9.549;
     this.rpm = clamp(this.rpm, 600, 7300);
     let ef = 0, er = 0; if (ev) { // moment od zera obrotow; odpuszczony gaz oddaje prad do baterii
@@ -85,7 +88,7 @@ export class Car {
     for (let i = 0; i < 4; i++) {
       const N = Math.max(0, L[i]) * (1 - air), st = i < 2 ? this.steer : 0, c = Math.cos(st), s = Math.sin(st), wu = u - this.w * py[i], wv = v + this.w * px[i];
       const lu = wu * c + wv * s, lv = -wu * s + wv * c, ref = Math.max(2.2, Math.abs(lu)), om = this.wheel[i];
-      const sx = (om * R - lu) / ref / .11, sy = -Math.atan2(lv, Math.max(1.6, Math.abs(lu))) / (i < 2 ? .175 : .16), S = Math.hypot(sx, sy) + 1e-6, F = mu0 * turn * (ev ? 1 : i < 2 ? 1.2 : TYL) * N * curve(S), fx = F * sx / S, fy = F * sy / S * (sp < 1 ? smooth(0, .6, Math.abs(lv) + .15) : 1);
+      const sx = (om * R - lu) / ref / .11, sy = -Math.atan2(lv, Math.max(1.6, Math.abs(lu))) / (i < 2 ? .175 : .16), S = Math.hypot(sx, sy) + 1e-6, F = mu0 * mu * turn * (ev ? 1 : i < 2 ? 1.2 : TYL * tyl) * N * curve(S), fx = F * sx / S, fy = F * sy / S * (sp < 1 ? smooth(0, .6, Math.abs(lv) + .15) : 1);
       this.slip[i] = Math.hypot(om * R - lu, lv);
       let drive = ev ? i > 1 ? er : ef : i > 1 ? tw / 2 : 0; if (this.assists.tc && (ev || i > 1) && Math.abs(drive) > 0 && sx * Math.sign(drive) > (ev ? 1.5 : SLP)) drive *= .25 + .75 * (ev ? smooth(3.6, 1.5, Math.abs(sx)) : smooth(SLP * 2.2, SLP, Math.abs(sx)));
       if (i > 1 || ev && this.quattro) drive += clamp((this.wheel[i > 1 ? 5 - i : 1 - i] - om) * 60, -400, 400);                                            // szpera
@@ -99,7 +102,7 @@ export class Car {
       let e = 1; if (this.assists.tc && sp > 3 && u > 0 && this.hand < .1) {
         const lim = (ASFALT ? 9.4 : 5.6) / Math.max(5, sp), er = clamp(u * Math.tan(this.steer) / (A + B), -lim, lim) - this.w, be = Math.atan2(v, u), ab = Math.abs(be), p = smooth(3, 7, sp), bok = smooth(.05, .14, ab) * smooth(.1, .5, this.throttle), za = Math.max(0, ab - DR.LUZ);
         const kon = Math.max(0, kier * Math.sign(be)) * smooth(.04, .3, ab), glb = Math.max(0, -kier * Math.sign(be)) * bok * smooth(DR.LUZ + .1, DR.LUZ - .2, ab), nad = Math.sign(be) * (za * DR.ZAP + kon * DR.KTR - glb * DR.GLB), obrot = -this.w * (be * this.w < 0 ? 1 : .4) * (DR.TLU * bok + 1.2 * smooth(DR.LUZ - .25, DR.LUZ + .1, ab));
-        Mz += clamp((er * smooth(.05, .16, Math.abs(er)) * (1 - DR.WOL * bok) + nad + obrot) * 9000, -PROST, PROST) * p; e = 1 - .6 * p * smooth(DR.LUZ, DR.LUZ + .4, ab);
+        Mz += clamp((er * smooth(.05, .16, Math.abs(er)) * (1 - DR.WOL * bok) + nad + obrot) * 9000, -PROST, PROST) * p * KI; e = 1 - .6 * p * smooth(DR.LUZ, DR.LUZ + .4, ab);
       }
       this.esc = damp(this.esc, e, e < this.esc ? 8 : 4, dt); }
     // --- opory: powietrze, toczenie, orka w glebokim sniegu
@@ -119,10 +122,12 @@ export class Car {
     // --- zderzenia: auto jako dwa kola
     for (const o of solids) {
       if (o.down) continue; const ox = o.x - this.x, oz = o.z - this.z; if (ox * ox + oz * oz > 16) continue;
+      // slupki, znaki i krzaki: caly prostokat auta razem z rogami, nie tylko trzy kola; slupek lamie sie przy kazdej predkosci
+      if (o.kind === 'post' || o.kind === 'sign' || o.kind === 'bush') { const pr = ox * sn - oz * cs, bo = ox * cs + oz * sn; if (Math.abs(pr) > 2.2 + o.r || Math.abs(bo) > .88 + o.r) continue; const px = this.vx - this.w * oz, pz = this.vz + this.w * ox, sp = Math.hypot(px, pz); if (sp < (o.kind === 'post' ? .15 : 1.8)) { if (o.kind === 'post') continue; } else { o.down = true; const J = sp * (o.kind === 'post' ? .008 : .04), n = sp || 1; this.vx -= px / n * J; this.vz -= pz / n * J; this.w += clamp(bo * pr > 0 ? -1 : 1, -1, 1) * Math.abs(bo) * J * .1; this.onHit?.({ kind: o.kind, speed: sp, o, vx: px, vz: pz }); continue; } }
       for (const f of [1.35, 0, -1.35]) {
         const cx = this.x + sn * f, cz = this.z - cs * f, nx = cx - o.x, nz = cz - o.z, d = Math.hypot(nx, nz) || 1e-3, pen = .84 + o.r - d; if (pen <= 0) continue;
         const ux = nx / d, uz = nz / d, rx = cx - this.x, rz = cz - this.z, vn = (this.vx - this.w * rz) * ux + (this.vz + this.w * rx) * uz;
-        const soft = { tree: 99, lamp: 6.5, sign: 2, bush: 1.8, post: .8 }[o.kind]; if (-vn > soft) { o.down = true; const e: Hit = { kind: o.kind, speed: -vn, o, vx: this.vx, vz: this.vz }, L = { tree: 0, lamp: .34, sign: .035, bush: .05, post: .008 }[o.kind], J = -vn * L; this.vx += ux * J; this.vz += uz * J; this.w += ((cx - this.x) * uz - (cz - this.z) * ux) * J * .22; if (o.kind === 'lamp') { this.damage = Math.min(1, this.damage + .05 + Math.max(0, -vn - 6) * .012); this.vp += clamp(-vn, 0, 12) * .04 * f; } this.onHit?.(e); break; } if (o.kind === 'post') break;
+        const soft = { tree: 99, lamp: 6.5, sign: 2, bush: 1.8, post: .8 }[o.kind]; if (-vn > soft) { o.down = true; const e: Hit = { kind: o.kind, speed: -vn, o, vx: this.vx, vz: this.vz }, L = { tree: 0, lamp: .34, sign: .035, bush: .05, post: .008 }[o.kind], J = -vn * L; this.vx += ux * J; this.vz += uz * J; this.w += ((cx - this.x) * uz - (cz - this.z) * ux) * J * .22; if (o.kind === 'lamp') { this.damage = Math.min(1, this.damage + .05 + Math.max(0, -vn - 6) * .012); this.vp += clamp(-vn, 0, 12) * .04 * f; } this.onHit?.(e); break; }
         this.x += ux * pen; this.z += uz * pen; if (vn < 0) { const rn = rx * uz - rz * ux, j = -(1.18) * vn / (1 / M + rn * rn / IZ); this.vx += ux * j / M; this.vz += uz * j / M; this.w += rn * j / IZ * .8; this.vp += clamp(-vn, 0, 12) * .06 * f; this.damage = Math.min(1, this.damage + Math.max(0, -vn - 2) ** 1.6 / 160); if (vn < -.8) this.bump = 7; this.onHit?.({ kind: 'tree', speed: -vn, o, vx: this.vx, vz: this.vz }); }
       }
     }
