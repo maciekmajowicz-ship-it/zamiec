@@ -2,9 +2,17 @@ Tekstury sniegu, kory, skory i galezi swierka: Poly Haven (CC0)
 
 bmw.glb (widok z zewnatrz): "2002 BMW M5 E39 4.9", autor: Poland (https://sketchfab.com/Poland), licencja CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/), https://sketchfab.com/3d-models/2002-bmw-m5-e39-49-e36c10b0969945b99208089f0923dca5 - zmienione materialy, dodane opony
 
-audi.glb: "AUDI Q3 SPORTBACK", autor simonovstepann37 (https://sketchfab.com/3dcarsforyou), licencja CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/), źródło: https://sketchfab.com/3d-models/audi-q3-sportback-a0159b9bee094c2d8f9b9d5694c94f45
-Zmienione: proporcje, grill, lampy, listwa świetlna, tablice, znaczki i kolory przerobione na wzór Audi Q4 e-tron.
-
 Asfalt (clean_asphalt) i trawa (leafy_grass): Poly Haven, CC0.
 
+e30 (BMW M3 E30): "1991 BMW M3 E30", autor OUTPISTON (https://sketchfab.com/outpiston), licencja CC BY-NC-SA 4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/), źródło: https://sketchfab.com/3d-models/1991-bmw-m3-e30-8a2db272b19e4bcdbf973d8cf3ce849f
+Zmienione: uproszczona siatka, inne kolory. Przeróbka jest udostępniona na tej samej licencji CC BY-NC-SA 4.0.
+
+e46 (BMW M3 GTR E46): "BMW M3 GTR E46 Street ACschnitzer BlackEdition", autor Alex.Ka. (https://sketchfab.com/Alex.Ka.), licencja CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/), źródło: https://sketchfab.com/3d-models/bmw-m3-gtr-e46-street-acschnitzer-blackedition-7f060f9d44b74c34a5184399a6cfc6d7
+Zmienione: uproszczona siatka, inne kolory.
+
+UWAGA: modele e30 i e46 wolno używać tylko niekomercyjnie (NC). Przed sprzedażą gry trzeba je usunąć albo uzyskać zgodę autorów.
+
 Polaczenia w pokojach: PeerJS 1.5.5, licencja MIT, (c) Michelle Bu i Eric Zhang.
+
+
+Litery w grze: Barlow i Barlow Condensed, Jeremy Tribby, licencja SIL Open Font License 1.1 (github.com/jpt/barlow).
