@@ -1,0 +1,6 @@
+import fs from 'fs';import path from 'path';const H={'User-Agent':'Mozilla/5.0'};
+const g=async u=>(await fetch(u,{headers:H})).json(), dl=async(u,f)=>{fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,Buffer.from(await(await fetch(u,{headers:H})).arrayBuffer()));console.log(f,(fs.statSync(f).size/1e6).toFixed(2))};
+const maps=async(a,ms,r)=>{const f=await g('https://api.polyhaven.com/files/'+a);await Promise.all(ms.map(m=>f[m]?dl(f[m][r].jpg.url,`public/tex/${a}_${m}.jpg`):console.log('brak',a,m)))};
+const model=async(a,r)=>{const x=(await g('https://api.polyhaven.com/files/'+a)).gltf[r].gltf;await dl(x.url,`public/models/${a}/${a}.gltf`);await Promise.all(Object.entries(x.include).map(([k,i])=>dl(i.url,`public/models/${a}/${k}`)))};
+const twig=async a=>{const f=await g('https://api.polyhaven.com/files/'+a);for(const m of ['twig_diff','twig_alpha','twig_nor_gl'])await dl((f[m]['2k'].png||f[m]['2k'].jpg).url,`public/tex/${a}_${m}.${f[m]['2k'].png?'png':'jpg'}`)};
+await Promise.all([maps('snow_02',['Diffuse','nor_gl','Rough'],'2k'),maps('snow_field_aerial',['Diffuse','nor_gl','Displacement'],'2k'),maps('pine_bark',['Diffuse','nor_gl'],'1k'),maps('fabric_leather_02',['nor_gl','Rough'],'1k'),model('street_lamp_02','1k'),twig('fir_tree_01')]);

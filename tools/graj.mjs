@@ -1,0 +1,8 @@
+// Uruchamia gre z folderu gra: maly serwer lokalny + okno Edge bez paska adresu. Zamyka sie sam, gdy okno gry zniknie.
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { spawn } from 'child_process'; import { fileURLToPath } from 'url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'gra'), port = 5288, T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json', '.bin': 'application/octet-stream', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+let last = Date.now() + 60000;
+const open = () => { const a = [`--app=http://localhost:${port}/`, '--start-maximized', '--autoplay-policy=no-user-gesture-required']; const e = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync); if (e) spawn(e, a, { detached: true, stdio: 'ignore' }).unref(); else spawn('cmd', ['/c', 'start', `http://localhost:${port}/`], { detached: true, stdio: 'ignore' }).unref(); };
+const s = http.createServer((q, r) => { last = Date.now(); const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/ping') { r.end('ok'); return; } const f = path.normalize(path.join(root, u === '/' ? 'index.html' : u)); if (!f.startsWith(root) || !fs.existsSync(f)) { r.statusCode = 404; r.end(); return; } r.setHeader('Content-Type', T[path.extname(f)] || 'application/octet-stream'); r.setHeader('Cache-Control', 'no-cache'); fs.createReadStream(f).pipe(r); });
+s.on('error', () => { open(); setTimeout(() => process.exit(), 1500); }); s.listen(port, '127.0.0.1', open);
+setInterval(() => { if (Date.now() - last > 90000) process.exit(); }, 5000);
