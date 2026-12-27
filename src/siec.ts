@@ -3,7 +3,7 @@
 import type { DataConnection, Peer } from 'peerjs';
 /** biblioteka wczytuje sie dopiero, gdy ktos siega po pokoje */
 const lib = () => import('peerjs');
-export const MAKS = 8, WERSJA = 3, POLA = 14; const ZN = 'ABCDEFGHJKMNPRSTUWXYZ23456789', ID = (k: string) => 'zamiec-pokoj-' + k;
+export const MAKS = 8, WERSJA = 4, POLA = 14; const ZN = 'ABCDEFGHJKMNPRSTUWXYZ23456789', ID = (k: string) => 'zamiec-pokoj-' + k;
 /** stan auta: czas, x, y, z, yaw, pitch, roll, vx, vz, skret, kola, swiatla (bity 0-4) i numer auta (od bitu 5), punkty, s */
 export type Stan = number[];
 export interface Gracz { id: number; nick: string }

@@ -8,4 +8,4 @@ Najlepiej działa na komputerze z kartą graficzną, w Chrome lub Edge.
 
 Uruchomienie u siebie: `npm install`, potem `npx vite`.
 
-Autorzy modeli i tekstur: [public/models/AUTORZY.txt](public/models/AUTORZY.txt). Projekt fanowski, niezwiązany z BMW. Modele E30 i E46 są na licencjach niekomercyjnych, więc gra jest darmowa.
+Autorzy modeli i tekstur: [public/models/AUTORZY.txt](public/models/AUTORZY.txt). Projekt fanowski, niezwiązany z BMW. Model E30 jest na licencji niekomercyjnej, więc gra jest darmowa.

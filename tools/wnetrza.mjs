@@ -1,4 +1,4 @@
-// Wyciaga wnetrza z pobranych modeli do kokpitu gry. Uzycie: node tools/wnetrza.mjs <katalog z e30/ e46/> [e30 e46]
+// Wyciaga wnetrza z pobranych modeli do kokpitu gry. Uzycie: node tools/wnetrza.mjs <katalog z e30/> [e30]
 // Wynik public/models/<auto>_w.bin (deflate): u32 dlugosc naglowka, naglowek JSON {cz:[czesci],tex:[obrazki],...miary}, dane. Uklad jak w grze: przod -z, opony na y=0.
 import fs from 'fs'; import zlib from 'zlib'; import sharp from 'sharp'; import { czytaj } from './glb.mjs';
 const A = {
@@ -9,13 +9,6 @@ const A = {
     if (/lod0|hooda|mirror[LR]_/.test(s.node)) return t.y > .62 && t.z < 1.3 && t.z > -2.15 && t.y < 1.37 ? /^body/.test(m) ? 'lakier' : m === 'chrome' ? 'chrom' : 'czern' : null;
     if (/^gauge/.test(m)) return 'zegar'; if (/bump_stitching|stitching/.test(m)) return 'nitka'; if (/leather/.test(m)) return 'skora'; if (/^(cloth|mottled)/.test(m)) return 'dywan'; if (m === 'headliner') return 'sufit'; if (/^(metal|reflector_cp)$/.test(m)) return 'metal'; if (m === 'chrome') return 'chrom'; if (/^(rubber|solid)$/.test(m)) return 'czern'; return 'plast'; },
     tarcze: [[243, 1163, 230], [721, 1163, 225], [1058, 1008, 100], [1052, 1236, 100]], zegarMat: /^gauge_emissive/, swieci: () => true, dzwig: [1335, 1025], punkty: { radio: [810, 335], hazard: [830, 205], defog: [830, 130] } },
-  e46: { tex: 'interior', px: 1400, kier: (s, t) => s.name === 'interior' && t.u > .562 && t.v < .412 && t.x < -.2 && t.y > .6, rodz(s, t) {
-    const m = s.name; if (m === 'blackplastic' && t.y > .84 && t.y < .96 && t.z < -.84 && t.z > -1.1 && Math.abs(t.x) < .73) return null;   // jw.
-    if (m === 'blackmatte' && t.y > .888 && t.y < .94 && t.z < -.835 && t.z > -1 && Math.abs(t.x) < .73) return null;   // gumy wycieraczek
-    if (m === 'interior') return t.u > .646 && t.u < .764 && t.v > .415 && t.v < .725 && t.z < -.3 && t.y > .8 ? 'zegar' : t.v > .415 && t.v < .73 && t.u > .77 || t.v > .415 && t.v < .73 ? 'skora' : 'plast'; if (m === 'mats') return 'dywan'; if (m === 'mirror') return 'lustro';
-    if (/^windo/.test(m)) return t.y < .6 ? null : Math.abs(t.nx) > .55 ? 'bok' : t.z < .4 ? null : 'tyl'; if (t.z > 1.75 || t.z < -2.2 || t.y < .2 || t.y > 1.34) return null; const wn = Math.abs(t.x) < .8 && t.z > -.95;
-    if (/^BMW_M3/.test(m)) return t.y > .6 && t.z < 1.3 ? 'lakier' : null; if (/^(blackmatte|bodyblack)$/.test(m)) return t.y > .6 || wn ? t.y > 1.2 ? 'sufit' : 'czern' : null; if (m === 'blackplastic') return t.y > .75 || wn && t.y > .3 ? 'czern' : null; if (m === 'blackchrome') return t.y > .75 ? 'czern' : null; if (m === 'detailschrome') return wn && t.y > .4 && t.z > -.9 ? 'metal' : null; return null; },
-    tarcze: [[977, 858, 60], [978, 735, 60], [1003, 957, 35], [1003, 638, 35]], swieci: t => t.u < .25 && t.v < .41, dzwig: [827, 532], punkty: { radio: [165, 255], hazard: [710, 378], defog: [205, 70] } },
 };
 const kat = process.argv[2]; for (const id of process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(A)) {
   const { siatki, j, obraz } = czytaj(`${kat}/${id}/a.glb`), C = A[id]; let dol = 9; for (const s of siatki) { for (const d of [s.P, s.N]) for (let i = 0; i < d.length; i += 3) { d[i] = -d[i]; d[i + 2] = -d[i + 2]; } if (/^tire/.test(s.name)) for (let i = 1; i < s.P.length; i += 3) dol = Math.min(dol, s.P[i]); } for (const s of siatki) for (let i = 1; i < s.P.length; i += 3) s.P[i] -= dol;

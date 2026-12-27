@@ -1,7 +1,7 @@
-// Slupki i znaki: 3 auta x predkosci x miejsca uderzenia (przod i bok). Zaden nie moze stac w obrysie auta ani leciec przez nadwozie.
+// Slupki i znaki: 2 auta x predkosci x miejsca uderzenia (przod i bok). Zaden nie moze stac w obrysie auta ani leciec przez nadwozie.
 import * as THREE from 'three'; import { Car, DANE } from '../src/car'; import { Road } from '../src/road'; import { World } from '../src/world'; import { Odlamki } from '../src/pyl';
 const road = new Road(34127); road.ensure(900); let zle = 0, n = 0; const inp = { gas: 0, brake: 0, steer: 0, hand: 0 } as any, dt = 1 / 240;
-for (const a of ['bmw', 'e30', 'e46'] as const) for (const kind of ['post', 'sign'] as const) for (const v of [.6, 2.5, 6, 14, 25, 38]) for (const bok of [-.86, -.4, .1, .86]) for (const kat of [0, 1.2]) {
+for (const a of ['bmw', 'e30'] as const) for (const kind of ['post', 'sign'] as const) for (const v of [.6, 2.5, 6, 14, 25, 38]) for (const bok of [-.86, -.4, .1, .86]) for (const kat of [0, 1.2]) {
   const c = new Car(road, DANE[a]); c.place(300); const bits = new Odlamki(new THREE.Group()), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), kx = sn * Math.cos(kat) + cs * Math.sin(kat), kz = -cs * Math.cos(kat) + sn * Math.sin(kat), odl = 2.6 + v * .1; // kat: auto jedzie bokiem
   const o: any = { x: c.x + kx * odl + -kz * bok * (kat ? 2 : 1), z: c.z + kz * odl + kx * bok * (kat ? 2 : 1), r: .06, kind, s: 300, id: 0, g: new THREE.Group() }, M = new THREE.Matrix4().setPosition(o.x, road.height(road.locate(o.x, o.z, 300, 40)) - .12, o.z); o.mesh = [{ getMatrixAt: (_: number, m: THREE.Matrix4) => m.copy(M), setMatrixAt() { }, instanceMatrix: {} }];
   const w: any = { broken: new Map(), hide() { }, bits, road, puff() { }, stakeG: new THREE.BufferGeometry(), signG: new THREE.BufferGeometry() }; c.onHit = h => (World.prototype as any).smash.call(w, h.o, h.vx, h.vz, h.speed, c); let stoi = 0, leci = 0; const T = Math.min(9, 2.2 + 3 / v);

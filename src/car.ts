@@ -7,8 +7,7 @@ export interface Assists { abs: boolean; tc: boolean; steer: boolean }
 export interface Dane { M: number; IZ: number; A: number; B: number; TW: number; H: number; ev: boolean; /** mnoznik momentu silnika, przyczepnosci opon i tylnej osi, szybkosci kierownicy */ sila: number; mu: number; tyl: number; kier: number }
 export const BMW: Dane = { M: 1290, IZ: 2050, A: 1.33, B: 1.37, TW: .74, H: .5, ev: false, sila: 1, mu: 1, tyl: 1, kier: 1 };
 export const DANE: Record<Auto, Dane> = { bmw: BMW,
-  e30: { M: 1200, IZ: 1780, A: 1.27, B: 1.29, TW: .71, H: .48, ev: false, sila: .8, mu: .97, tyl: .97, kier: 1.25 },
-  e46: { M: 1350, IZ: 2150, A: 1.36, B: 1.38, TW: .8, H: .47, ev: false, sila: 1.1, mu: 1.08, tyl: .96, kier: 1.1 } };
+  e30: { M: 1200, IZ: 1780, A: 1.27, B: 1.29, TW: .71, H: .48, ev: false, sila: .8, mu: .97, tyl: .97, kier: 1.25 } };
 const R = .315, G = 9.81, IW = 1.5, IE = .16, FD = 3.38;
 export const GEARS = [-3.7, 0, 4.2, 2.49, 1.66, 1.24, 1.0], REDLINE = 6900;
 /** BMW: moment silnika [Nm], poslizg kol dopuszczany przez DSC, sila i granica prostowania auta */

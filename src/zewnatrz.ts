@@ -20,7 +20,7 @@ export class Kosz {
 }
 const pret = (a: THREE.Vector3, b: THREE.Vector3, r: number, r2 = r, s = 18) => { const d = b.clone().sub(a), l = d.length(); return new THREE.CylinderGeometry(r2, r, l, s).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.divideScalar(l))).translate(a.x, a.y, a.z); };
 /** kierowca: przesuniecie wzgledem miejsca w E39 [gora, tyl, prawo] */
-const MIEJSCE: Record<Auto, number[]> = { bmw: [0, 0, 0], e30: [-.1, -.09, .06], e46: [-.04, -.02, 0] };
+const MIEJSCE: Record<Auto, number[]> = { bmw: [0, 0, 0], e30: [-.1, -.09, .06] };
 type Czesci = { body: THREE.BufferGeometry; glass: THREE.BufferGeometry; wg: THREE.BufferGeometry; bg: THREE.BufferGeometry };
 /** gotowe nadwozie z tools/auta.mjs: spakowane pozycje, normalne i numer koloru z palety */
 async function paczka(url: string) {

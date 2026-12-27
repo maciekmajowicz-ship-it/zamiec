@@ -7,10 +7,7 @@ Asfalt (clean_asphalt) i trawa (leafy_grass): Poly Haven, CC0.
 e30 (BMW M3 E30): "1991 BMW M3 E30", autor OUTPISTON (https://sketchfab.com/outpiston), licencja CC BY-NC-SA 4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/), źródło: https://sketchfab.com/3d-models/1991-bmw-m3-e30-8a2db272b19e4bcdbf973d8cf3ce849f
 Zmienione: uproszczona siatka, inne kolory. Przeróbka jest udostępniona na tej samej licencji CC BY-NC-SA 4.0.
 
-e46 (BMW M3 GTR E46): "BMW M3 GTR E46 Street ACschnitzer BlackEdition", autor Alex.Ka. (https://sketchfab.com/Alex.Ka.), licencja CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/), źródło: https://sketchfab.com/3d-models/bmw-m3-gtr-e46-street-acschnitzer-blackedition-7f060f9d44b74c34a5184399a6cfc6d7
-Zmienione: uproszczona siatka, inne kolory.
-
-UWAGA: modele e30 i e46 wolno używać tylko niekomercyjnie (NC). Przed sprzedażą gry trzeba je usunąć albo uzyskać zgodę autorów.
+UWAGA: model e30 wolno używać tylko niekomercyjnie (NC). Przed sprzedażą gry trzeba go usunąć albo uzyskać zgodę autora.
 
 Polaczenia w pokojach: PeerJS 1.5.5, licencja MIT, (c) Michelle Bu i Eric Zhang.
 

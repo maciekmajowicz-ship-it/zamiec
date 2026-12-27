@@ -1,4 +1,4 @@
-// Przerabia pobrane modele aut na lekki format gry. Uzycie: node tools/auta.mjs <katalog z e30/ e46/ g81/, w kazdym a.glb> [e30 e46 g81]
+// Przerabia pobrane modele aut na lekki format gry. Uzycie: node tools/auta.mjs <katalog z e30/, w nim a.glb> [e30]
 // Wynik: public/models/<auto>.bin (komputer) i <auto>_t.bin (telefon). Przod = -z, gora = y, kola stoja na y=0, metry.
 // Autorzy modeli i licencje (wszystkie NIEKOMERCYJNE, wymagany podpis): patrz public/models/AUTORZY.txt.
 import fs from 'fs'; import zlib from 'zlib'; import sharp from 'sharp'; import { MeshoptSimplifier as MS } from 'meshoptimizer'; import { czytaj } from './glb.mjs';
@@ -18,23 +18,6 @@ const AUTA = {
     if (m === 'reflector') return ['body', KIER]; if (/^gauge/.test(m)) return ['body', m === 'gauge_needle' ? [.6, .1, .02, 0, 5] : pr(t.c().map(v => v * .6), 0, 5)];
     if (/leather/.test(m)) return ['body', SK]; if (/^(cloth|mottled)/.test(m)) return ['body', MAT_]; if (m === 'headliner') return ['body', SUF]; if (/stitching/.test(m)) return ['body', [.1, .1, .1, .1, 6]]; if (/^(plastic|bump_plastic|solid)$/.test(m)) return ['body', PL]; if (m === 'metal') return ['body', [.14, .14, .14, .6, 6]];
     if (m === 'undercarriage') return ['body', [.01, .01, .011, .1, 0]]; if (m === 'matte_colors' && t.y > 1.375) return null; if (/^(matte_colors|weatherstrip)$/.test(m)) { const c = t.c(); return ['body', lum(c) > .35 || lum(c) < .03 ? CZ : pr(c, .3, 0)]; } return ['body', CZ]; } },
-  e46: { opona: /^tire/, znak: /^emblem$/, sub: { emblem: [.0028], rimlogo: [.005], taillight: [.02], interior: [.045] }, regula(m, t) {
-    if (/^(ACs|back$|bottom|carshadow|floor|handle|logoak|nurburg|platelogo|plateredlamp|playboy|stitch|detailsmatte)/.test(m)) return null;
-    if (/^(tire|rim|material$|blackalu|brakedisc)/.test(m)) return !t.kolo ? null : ['wheel', /^tire/.test(m) ? GUMA : m === 'brakedisc' ? TARCZA : m === 'material' ? [.34, .35, .37, .88, 0] : m === 'rimlogo' ? pr(t.c(), .7, 0) : m === 'rimbolts' ? [.35, .35, .36, .85, 0] : [.018, .018, .02, .75, 0]];
-    if (m === 'suport') return t.kolo ? ['brake', [.05, .05, .055, .5, 0]] : null; if (/^(chrome|details)/.test(m) && (t.kolo || t.inne)) return t.kolo && t.r < .24 ? ['wheel', m === 'chrome' ? CHR : pr(t.c(), .6, 0)] : null;
-    if (/^BMW_M3/.test(m)) return ['body', [.012, .012, .014, .95, 1]]; if (m === 'bodyblack') return ['body', POL]; if (m === 'blackchrome') return ['body', [.03, .03, .032, .9, 0]]; if (/^chrome|detailschrome|exaustchrome/.test(m)) return ['body', [.28, .28, .29, .85, 0]]; if (m === 'exaustbronze') return ['body', [.4, .2, .07, .8, 0]];
-    if (m === 'emblem') return ['body', pr(t.c(), .7, 0)]; if (m === 'headP') return ['body', pr(t.c().map(v => v * .8 + .02), .85, 9)]; if (m === 'headlight') return ['body', REFL]; if (m === 'headlightglass') return ['glass', SZ]; if (/^sideturn/.test(m)) return ['body', KIER];
-    if (m === 'interior') { const c = t.c(); const l = lum(c), v = l > .2 ? .1 : l > .06 ? .04 : .016; return ['body', [v, v * .97, v * .95, .3, 17]]; } if (m === 'mats') return ['body', MAT_]; if (m === 'midbrakelight') return ['body', CZERW]; if (m === 'mirror') return ['body', LUS]; if (/^plate[FR]/.test(m)) return ['body', m === 'plateR' ? [...TABL.slice(0, 4), 16] : TABL];
-    if (m === 'taillight') return ['body', t.y < .757 && Math.abs(t.x) < .62 ? [.3, .3, .3, .8, 10] : CZERW]; if (m === 'windoF') return t.y < .6 ? null : szyba(t); if (m === 'windoR') return ['body', SZ]; return ['body', CZ]; } },
-  g81: { opona: /^Wheel1A$/, znak: /^BadgeA$/, sub: { BadgeA: [.0032, t => Math.abs(t.x) < .06 && Math.abs(t.z) > 1.5 && t.y > .7] }, regula(m, t) {
-    if (/^Caliper/.test(m)) return /^CaliperLF/.test(t.n) ? ['brake', m === 'CaliperAZone' ? [.03, .03, .032, .5, 0] : [.42, .012, .01, .7, 0]] : null;
-    if (m === 'Wheel1A') { if (!/LF$/.test(t.n)) return null; const c = t.c(), l = lum(c); return ['wheel', t.r > .252 ? GUMA : t.r < .035 && t.x < -.88 ? pr(c, .7, 0) : l > .05 && t.x > -.86 ? TARCZA : [.05, .046, .038, .75, 0]]; }
-    if (/Inside$/.test(t.n)) return null; const kab = t.z > -.95 && t.z < 1.95 && Math.abs(t.x) < .8 && t.y > .2 && t.y < 1.4 && /Interior|Seat|Steering|Pedal|Shifter/.test(t.n);
-    if (m === 'InteriorA') return ['body', t.y > 1.24 ? SUF : t.y < .38 ? MAT_ : SK]; if (m === 'InteriorColour1A') return ['body', [.32, .006, .006, .3, 17]]; if (m === 'EngineA') return t.z < -1.9 ? ['body', [.008, .008, .009, .2, 0]] : null;
-    if (m === 'BadgeA') return t.a() < .4 ? null : ['body', pr(t.c(), .7, /Steering/.test(t.n) ? 6 : 0)]; if (m === 'Carbon1') return ['body', /Seat|Steering/.test(t.n) ? [.022, .022, .024, .7, 18] : [.012, .012, .013, .85, 0]]; if (m === 'Coloured') return ['body', kab || /Seat/.test(t.n) ? PL : [.011, .011, .012, .6, 0]];
-    if (m === 'GlassMtl') return t.z > 1.6 && t.y < 1 ? null : t.y > .95 && Math.abs(t.x) > .87 ? ['body', LUS] : t.z < -1.5 ? ['glass', SZ] : szyba(t); if (m === 'GlassRed') return ['body', CZERW];
-    if (m === 'LightA') { const l = lum(t.c()); if (t.y > 1.2 || t.z > 1.4) return ['body', l > .5 ? [.3, .3, .3, .8, 10] : [.12, .02, .018, .8, 12]]; if (Math.abs(t.x) > .87 && t.y > .95) return ['body', KIER]; return ['body', t.y < .5 ? [.3, .3, .3, .8, 9] : l > .3 ? [.62, .6, .5, .9, 4] : [Math.max(.03, l), Math.max(.03, l), Math.max(.03, l), .8, 9]]; }
-    if (m === 'Paint') return ['body', [.008, .05, .022, .92, 1]]; if (m === 'ManufacturerPlateA') return ['body', [...TABL.slice(0, 4), 16]]; return ['body', CZ]; } },
 };
 const sred = (P, a, b, c, q) => (P[a * 3 + q] + P[b * 3 + q] + P[c * 3 + q]) / 3;
 async function auto(kat, id) {
