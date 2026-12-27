@@ -1,11 +1,13 @@
 // Detale wnetrza BMW: fotele, lewarek z mieszkiem, reczny, pedaly, dywaniki, boczki drzwi, podsufitka, pasy, kierowca, wycieraczki.
 // Wszystko z jednego materialu laczy sie w jedna siatke, wiec setki drobiazgow kosztuja kilka wywolan rysowania.
+import { TEL } from './auto';
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'; import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { box, cap, mesh, smax, smin, type F } from './sdf'; import { lerp, smooth } from './util'; import { WN } from './auto'; import { MODEL } from './kokpit';
-const V3 = THREE.Vector3; type V = THREE.Vector3; type M = THREE.Material; type G = THREE.BufferGeometry; const v = (x: number, y: number, z: number) => new V3(x, y, z);
+/** zaokraglony klocek; na telefonie mniej podzialow naroznika, roznica niewidoczna */
+export const klocek = (w: number, h: number, d: number, s = 2, r = .1) => new RoundedBoxGeometry(w, h, d, TEL ? Math.min(s, 2) : s, r); const V3 = THREE.Vector3; type V = THREE.Vector3; type M = THREE.Material; type G = THREE.BufferGeometry; const v = (x: number, y: number, z: number) => new V3(x, y, z);
 export type Skin = (color: number, rough: number, scale: number, bump: number, o?: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
 export interface Mat { skin: Skin; leather: M; soft: M; plastic: M; satin: M; rubber: M; glossy: M; chrome: M; fabric: M; carpet: M; belt: M; cap3: M; siedz?: M; listwa?: M }
-const rb = (w: number, h: number, d: number, r: number, s = 3) => new RoundedBoxGeometry(w, h, d, s, r), cyl = (a: number, b: number, h: number, n = 24) => new THREE.CylinderGeometry(a, b, h, n);
+const rb = (w: number, h: number, d: number, r: number, s = 3) => klocek(w, h, d, s, r), cyl = (a: number, b: number, h: number, n = 24) => new THREE.CylinderGeometry(a, b, h, n);
 const rura = (p: V[], r: number, n = 40, k = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), n, r, k);
 /** Zbiera czesci wedlug materialu */
 class Zbior {
@@ -14,7 +16,7 @@ class Zbior {
   /** szew: krotkie sciegi wzdluz linii */
   szew(p: V[], krok = .0062) { const c = new THREE.CatmullRomCurve3(p), n = Math.max(2, Math.round(c.getLength() / krok)), y = v(0, 1, 0), q = new THREE.Quaternion(); for (let i = 0; i < n; i++) { const t = (i + .5) / n; q.setFromUnitVectors(y, c.getTangentAt(t)); this.sz.push(new THREE.Matrix4().compose(c.getPointAt(t), q, v(1, 1, 1))); } return this; }
   pusty() { this.m.clear(); this.sz.length = 0; }
-  gotowe(g: THREE.Object3D, nic: M) { for (const [m, l] of this.m) { const o = new THREE.Mesh(mergeGeometries(l), m); o.castShadow = o.receiveShadow = true; g.add(o); } if (this.sz.length) { const im = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.00075, .0036, 2, 5), nic, this.sz.length); this.sz.forEach((m, i) => im.setMatrixAt(i, m)); im.frustumCulled = false; im.receiveShadow = true; g.add(im); } return g; }
+  gotowe(g: THREE.Object3D, nic: M) { for (const [m, l] of this.m) { const o = new THREE.Mesh(mergeGeometries(l), m); o.castShadow = o.receiveShadow = true; g.add(o); } if (this.sz.length) { const im = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.00075, .0036, TEL ? 1 : 2, TEL ? 3 : 5), nic, this.sz.length); this.sz.forEach((m, i) => im.setMatrixAt(i, m)); im.frustumCulled = false; im.receiveShadow = true; g.add(im); } return g; }
 }
 /** punkt na powierzchni bryly: marsz z p w kierunku d */
 const na = (f: F, p: V, d: V, o = .0006) => { const q = p.clone(), e = d.clone().normalize(); for (let i = 0; i < 80; i++) { const k = f(q.x, q.y, q.z); if (k < .0003) break; q.addScaledVector(e, Math.max(.0003, k * .7)); } return q.addScaledVector(e, -o); };

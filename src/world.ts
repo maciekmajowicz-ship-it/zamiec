@@ -9,7 +9,7 @@ const LEN = 40, AHEAD = ASFALT ? 9 : TEL ? 4 : 7, BACK = 2, DS = TEL ? 1.6 : .8;
 export interface Lamp { x: number; y: number; z: number; s: number; col: THREE.Color; flick: number; dead?: boolean; /** swiatlo jadacego auta: bez mapy cienia */ bez?: boolean }
 export interface Solid { x: number; z: number; r: number; kind: 'tree' | 'post' | 'lamp' | 'sign' | 'bush'; down?: boolean; mesh?: THREE.InstancedMesh[]; id?: number; s: number; lamp?: Lamp; g?: THREE.Group }
 interface Chunk { i: number; g: THREE.Group; solids: Solid[]; lamps: Lamp[]; geo: THREE.BufferGeometry; sg: THREE.Group }
-const LAT: number[] = (() => { const a: number[] = []; let d = 0; while (d < 7.2) { a.push(d); d += .17; } while (d < 11) { a.push(d); d += .42; } const M = ASFALT ? 330 : 130; while (d < M) { a.push(d); d *= 1.22; } a.push(M); return [...a.slice(1).reverse().map(x => -x), ...a]; })();
+const LAT: number[] = (() => { const a: number[] = []; let d = 0; while (d < 7.2) { a.push(d); d += TEL ? .22 : .17; } while (d < 11) { a.push(d); d += TEL ? .55 : .42; } const M = ASFALT ? 330 : 130; while (d < M) { a.push(d); d *= 1.22; } a.push(M); return [...a.slice(1).reverse().map(x => -x), ...a]; })();
 const VS = (extra = '') => /* glsl */`varying vec3 vP,vN;varying vec2 vUv;${extra}`;
 function mat(name: string, vs: string, fs: string, u: Record<string, THREE.IUniform>, o: THREE.ShaderMaterialParameters = {}) { return new THREE.ShaderMaterial({ name, uniforms: { ...U, ...u }, vertexShader: vs, fragmentShader: (['snieg', 'slady', 'dom', 'slupek'].includes(name) ? '#define SHADOWS\n' : '') + LIGHT + fs, ...o }); }
 const TILE = TEL ? 384 : 768;
@@ -127,9 +127,9 @@ a=mix(a,vec3(.8,.84,.9),min(1.,snow));vec3 c=lit(vP,N,a*.92,.42,.12,.12);float r
       const t = Math.pow(j / (rows - 1), .92), y = lerp(low, H * .985, t), len = rad * Math.pow(1 - t, .72) * (.85 + r() * .3) + .28, n = Math.max(3, Math.round(lerp(6.5, 3, t))), a0 = r() * 7;
       for (let q = 0; q < n; q++) {
         const a = a0 + q / n * 6.283 + r() * .5, dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), sd = new THREE.Vector3(-dir.z, 0, dir.x), w = len * (.4 + r() * .1), droop = lerp(.42, -.55, t) + (r() - .5) * .25, b = P.length / 3, vv = (r() * 2 | 0) * .5, roll = (r() - .5) * .7, yy = y + (r() - .5) * .35;
-        for (let k = 0; k < 4; k++) { const f = k / 3, c = dir.clone().multiplyScalar(len * f * (1 - .08 * f)).add(new THREE.Vector3(0, yy - len * (droop * f + .16 * f * f * (droop > 0 ? 1 : 0)) + len * .1 * Math.sin(f * 3), 0));
+        const kr = TEL ? 2 : 3; for (let k = 0; k <= kr; k++) { const f = k / kr, c = dir.clone().multiplyScalar(len * f * (1 - .08 * f)).add(new THREE.Vector3(0, yy - len * (droop * f + .16 * f * f * (droop > 0 ? 1 : 0)) + len * .1 * Math.sin(f * 3), 0));
           for (const s of [-1, 1]) { const v = c.clone().addScaledVector(sd, s * w).addScaledVector(up, (-.35 * w) * (.4 + f * .4) + s * roll * w); P.push(v.x, v.y, v.z); const no = up.clone().multiplyScalar(.62).addScaledVector(dir, .8).addScaledVector(sd, s * .22).normalize(); N.push(no.x, no.y, no.z); UV.push(vv + (s > 0 ? .495 : .005), .02 + f * .97); } }
-        for (let k = 0; k < 3; k++) { const o = b + k * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+        for (let k = 0; k < kr; k++) { const o = b + k * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
       }
     }
     const crown = new THREE.BufferGeometry(); crown.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); crown.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); crown.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); crown.setIndex(I); return { trunk, crown };
@@ -141,7 +141,7 @@ a=mix(a,vec3(.8,.84,.9),min(1.,snow));vec3 c=lit(vP,N,a*.92,.42,.12,.12);float r
   update(s: number, budget = 1) {
     const c = Math.floor(s / LEN); let ch = false, zrobione = false;
     for (const [i, k] of this.chunks) if (i < c - BACK || i > c + AHEAD) { this.drop(k); this.chunks.delete(i); ch = true; }
-    for (const o of ASFALT ? [0, 1, -1, 2, 3, 4, 5, 6, 7, -2, 8, 9] : [0, 1, -1, 2, 3, 4, 5, 6, 7, -2]) { const i = c + o; if (i < -1 || this.chunks.has(i)) continue; const pilne = budget > 9 || Math.abs(o) < 2; if (!pilne && zrobione) break; if (this.wToku?.i !== i) this.wToku = { i, g: this.build(i) }; let q = this.wToku.g.next(); if (pilne) while (!q.done) q = this.wToku.g.next(); else { const t0 = performance.now(); while (!q.done && performance.now() - t0 < (TEL ? 3.5 : 1.8)) q = this.wToku.g.next(); zrobione = true; } if (!q.done) break; this.wToku = undefined; const k = q.value; this.chunks.set(i, k); this.root.add(k.g); ch = true; }
+    for (const o of ASFALT ? [0, 1, -1, 2, 3, 4, 5, 6, 7, -2, 8, 9] : [0, 1, -1, 2, 3, 4, 5, 6, 7, -2]) { const i = c + o; if (i < -1 || this.chunks.has(i)) continue; const pilne = budget > 9 || Math.abs(o) < 2; if (!pilne && zrobione) break; if (this.wToku?.i !== i) this.wToku = { i, g: this.build(i) }; let q = this.wToku.g.next(); if (pilne) while (!q.done) q = this.wToku.g.next(); else { const t0 = performance.now(); while (!q.done && performance.now() - t0 < (TEL ? 2 : 1.8)) q = this.wToku.g.next(); zrobione = true; } if (!q.done) break; this.wToku = undefined; const k = q.value; this.chunks.set(i, k); this.root.add(k.g); k.g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); ch = true; }
     if (ch) { for (const [k, v] of this.broken) for (const c of this.chunks.values()) if (Math.floor(v / LEN) === c.i) for (const o of c.solids) if (o.kind + Math.round(o.x * 10) + '_' + Math.round(o.z * 10) === k && !o.down) { o.down = true; this.hide(o); if (o.lamp) o.lamp.dead = true; } this.solids = [...this.chunks.values()].flatMap(k => k.solids); this.lamps = [...this.chunks.values()].flatMap(k => k.lamps); }
   }
   /** Punkt swiata dla (s,d); po wewnetrznej stronie luku d jest sciskane, zeby siatka sie nie zawijala */
